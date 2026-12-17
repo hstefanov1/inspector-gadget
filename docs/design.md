@@ -34,6 +34,7 @@ performance or memory problems. It runs in a loop on a developer machine until i
 | Scheduling         | `quarkus-scheduler` with concurrent execution set to skip                                                  |
 | API docs           | SmallRye OpenAPI with Swagger UI                                                                           |
 | Config             | YAML file mapped with `@ConfigMapping`                                                                     |
+| Group ID           | `io.github.stefshield.inspectorgadget`, also the base package. Artifact ID `inspector-gadget`              |
 
 ## 4. Architecture
 
@@ -264,7 +265,6 @@ it does not change the schedule. The endpoints have no access restriction.
 
 ## 14. Open items
 
-- Base package and groupId.
 - Verify the exact GitLab endpoints and token permissions in the current docs.
 - Verify Quarkus defaults (listening address, YAML config extension) in the current docs.
 - Check how the token name is displayed as the comment author.
