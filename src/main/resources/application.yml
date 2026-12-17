@@ -1,0 +1,7 @@
+quarkus:
+  devservices:
+    enabled: true
+  log:
+    level: INFO
+  swagger-ui:
+    always-include: true

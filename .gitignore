@@ -1,1 +1,24 @@
-.idea
+# StefShield Java (Maven + Gradle) .gitignore
+
+# Compiled output
+*.class
+*.jar
+
+# Maven
+target
+pom.xml.*
+
+# Logs
+*.log
+
+# Environment variables (secrets)
+.env
+.env.*
+!.env.example
+
+# IDEs
+.idea/
+out/
+
+# OS / Editor noise
+.DS_Store
