@@ -24,9 +24,10 @@ class IdLookupTest {
     @Test
     void of_throwsOnIdsDifferingOnlyByCase() {
         List<String> items = List.of("red", "RED");
+        Function<String, String> idOf = Function.identity();
 
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-            () -> IdLookup.of("color", items, Function.identity()));
+            () -> IdLookup.of("color", items, idOf));
 
         assertEquals("Duplicate color id 'RED' in RED and red", ex.getMessage());
     }

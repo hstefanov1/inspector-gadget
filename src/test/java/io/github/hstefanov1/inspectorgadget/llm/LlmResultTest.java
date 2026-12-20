@@ -48,8 +48,9 @@ class LlmResultTest {
     @Test
     void success_returnsUnmodifiableList() {
         LlmResult.Success success = new LlmResult.Success(List.of(FINDING));
+        List<Finding> findings = success.findings();
 
-        assertThrows(UnsupportedOperationException.class, () -> success.findings().add(FINDING));
+        assertThrows(UnsupportedOperationException.class, () -> findings.add(FINDING));
     }
 
     @Test
