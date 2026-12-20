@@ -134,7 +134,7 @@ Exact columns are decided when the schema is written.
 ## 9. LLM layer
 
 - **Contract:** one call takes a file path and its diff (with new-file line numbers) plus the MR title and description, and returns findings or a typed failure (too large, rate limited, access error, transient error). The rest of the app never sees provider details.
-- **Finding:** `file`, `line`, `severity` (`high`, `medium`, `low`), `category` (`bug`, `bad_practice`, `performance`, `memory`, `improvement`), `message`. All comments are in English.
+- **Finding:** `file`, `line`, `severity` (`high`, `medium`, `low`), `category` (`bug`, `security`, `bad_practice`, `performance`, `memory`, `improvement`), `message`. All comments are in English.
 - **Structured output:** the Anthropic implementation forces a tool call with a JSON schema.
 - **Prompt:** stored in a resource file. It tells the model to comment only on changed lines, treat the extra context as unchanged, skip pure style nitpicks, stay concise, and never invent problems.
 - **Line numbers:** not trusted. The validator confirms each line against the MR diff.
