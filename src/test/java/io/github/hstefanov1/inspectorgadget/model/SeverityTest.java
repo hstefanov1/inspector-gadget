@@ -1,4 +1,4 @@
-package io.github.hstefanov1.inspectorgadget.llm;
+package io.github.hstefanov1.inspectorgadget.model;
 
 import org.junit.jupiter.api.Test;
 

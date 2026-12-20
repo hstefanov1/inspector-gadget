@@ -126,22 +126,20 @@ Only a 404 means the merge request no longer exists.
 Three kinds of data, created and changed through Liquibase:
 
 - **Review (per merge request):** project, MR IID, last reviewed head SHA, `delete_after`, timestamps.
-- **Review file (per file):** path, status (reviewed, skipped, failed), skip reason, hash of the diff that was sent.
+- **Review file (per file):** path, status (reviewed, skipped, failed), skip or failure reason, hash of the diff that was sent.
 - **Posted finding:** fingerprint, so nothing is posted twice.
 
 Exact columns are decided when the schema is written.
 
 ## 9. LLM layer
 
-- **Contract:** one call takes a file path and its diff (with new-file line numbers) plus the MR title and description, and returns findings or a typed failure (too large, rate limited, access error, transient error). The rest of the app never sees provider details.
+- **Contract:** one call takes an `LlmRequest` (file path, diff with new-file line numbers, MR title and description) and returns an `LlmResult`: findings, or a typed failure. It does not throw for provider or network problems, and the rest of the app never sees provider details.
 - **Finding:** `file`, `line`, `severity` (`high`, `medium`, `low`), `category` (`bug`, `security`, `bad_practice`, `performance`, `memory`, `improvement`), `message`. All comments are in English.
-- **Structured output:** the Anthropic implementation forces a tool call with a JSON schema.
-- **Prompt:** stored in a resource file. It tells the model to comment only on changed lines, treat the extra context as unchanged, skip pure style nitpicks, stay concise, and never invent problems.
-- **Line numbers:** not trusted. The validator confirms each line against the MR diff.
-- **Context:** the diff plus 20 extra lines above and below each changed block, taken from the file at the head commit. Configurable.
-- **Limits:** the 1 MB limit applies to what is sent for a file (diff plus context). A request rejected for length is treated as a skipped file.
+- **Structured output:** the Anthropic client forces a tool call with a JSON schema. The prompt is stored in a resource file.
+- **Failures:** six typed kinds (`TOO_LARGE`, `RATE_LIMITED`, `ACCESS_ERROR`, `INVALID_REQUEST`, `TRANSIENT`, `BAD_RESPONSE`) tell the caller whether to skip the file, retry later, or log an error.
 - **Retries:** timeout 120 seconds, up to 3 retries with backoff on 429 and 5xx, all configurable.
-- **Memory:** one file at a time, so memory stays bounded.
+- **Context and limits:** the diff plus 20 extra lines above and below each changed block, taken from the file at the head commit (configurable). The 1 MB limit applies to what is sent for a file, and a request rejected for length is treated as a skipped file. One file at a time keeps memory bounded.
+- **Line numbers:** not trusted. The validator confirms each line against the MR diff.
 
 ## 10. GitLab layer
 
@@ -165,7 +163,7 @@ Notes:
 - **Visible signature on top** of every comment, so anyone can see the tool's name. It lives in one formatter, so moving it to a footer later is a one-place change.
 - **Hidden marker:** an HTML comment (not shown by GitLab) with the tool name and machine-readable data. Inline comments carry the fingerprint. The summary note carries the reviewed head SHA.
 - **Inline comment:** first line like `inspector-gadget · high · bug`, then the message.
-- **Summary note:** one new note per review run. It lists the counts, the skipped files with reasons, findings that could not be anchored, and how many findings were cut by the cap. If there are no issues, it says the merge request was reviewed and nothing was found.
+- **Summary note:** one new note per review run. It lists the counts, the skipped files and the files with an unusable model answer, each with the reason, findings that could not be anchored, and how many findings were cut by the cap. If there are no issues, it says the merge request was reviewed and nothing was found.
 - **Comment cap:** 30 inline comments per merge request by default, most severe first.
 - **Author name:** name the project access token `inspector-gadget`. GitLab shows the token's bot user, and the name should follow the token's name (to be verified).
 
@@ -185,6 +183,7 @@ inspector-gadget:
     api-key-env: ANTHROPIC_API_KEY
     timeout: 120s
     max-retries: 3
+    max-output-tokens: 8192
 
   review:
     max-file-diff-size: 1MB
@@ -215,14 +214,16 @@ Health checks come from `quarkus-smallrye-health` under `/q/health` (liveness an
 
 ## 12. Error handling
 
-| Situation                                    | Behavior                                                               |
-|----------------------------------------------|------------------------------------------------------------------------|
-| Missing token or API key variable at startup | Fail fast with a clear error                                           |
-| 401, 403, or other access errors             | Log an error. Nothing is changed or marked for deletion                |
-| LLM 429 or 5xx                               | Retry with backoff, then treat as transient                            |
-| Timeouts and network errors                  | Log a warning. The file stays unreviewed and is retried next iteration |
-| Request too long                             | Skip the file and list it in the summary                               |
-| Lock file already held                       | Exit with a message                                                    |
+| Situation                                         | Behavior                                                                              |
+|---------------------------------------------------|---------------------------------------------------------------------------------------|
+| Missing token or API key variable at startup      | Fail fast with a clear error                                                          |
+| 401, 403, or other access errors                  | Log an error. Nothing is changed or marked for deletion                               |
+| LLM spending limit (429)                          | Log an error. Not retried                                                             |
+| LLM 429 or 5xx                                    | Retry with backoff, then treat as temporary and retry in a later iteration            |
+| Timeouts and network errors                       | Log a warning. The file stays unreviewed and is retried next iteration                |
+| Unusable LLM answer (cut off or without findings) | Log a warning. Not retried unless the file's diff changes. Listed in the summary note |
+| Request too long                                  | Skip the file and list it in the summary                                              |
+| Lock file already held                            | Exit with a message                                                                   |
 
 ## 13. Build order
 
@@ -238,3 +239,4 @@ Health checks come from `quarkus-smallrye-health` under `/q/health` (liveness an
 - Check how the token name is displayed as the comment author.
 - Check Anthropic prompt caching in the current docs.
 - Define the exact database columns.
+- Verify how Anthropic reports a prompt that is too long (the client recognizes the 400 error by its message text), and whether the 1 MB default can exceed the model's context window.

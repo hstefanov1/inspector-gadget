@@ -1,4 +1,4 @@
-package io.github.hstefanov1.inspectorgadget.llm;
+package io.github.hstefanov1.inspectorgadget.model;
 
 import java.util.List;
 import java.util.Map;
